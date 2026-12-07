@@ -37,4 +37,3 @@ nemoobc/opencode-termux. The app verifies `SHA256SUMS.txt` before installing.
 
 - [anomalyco/opencode](https://github.com/anomalyco/opencode)
 - [nemoobc/opencode-termux](https://github.com/nemoobc/opencode-termux)
-- [Alpine Linux (musl)](https://www.alpinelinux.org)
