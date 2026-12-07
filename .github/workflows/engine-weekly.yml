@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install qemu (smoke test)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user-static
+        run: sudo apt-get update -qq && (sudo apt-get install -y -qq qemu-user-static || sudo apt-get install -y -qq qemu-user)
       - name: Assemble and publish the bundle (if upstream moved)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
