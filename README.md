@@ -8,17 +8,6 @@ This repo exists so the OpenCode Local app
 workflow checks upstream for a new OpenCode release and, only when there is
 one, assembles and publishes a bundle for the phone.
 
-## Credits
-
-Thank you to the projects this builds on — none of the hard parts are ours:
-
-- **anomalyco/opencode** — the OpenCode engine binary itself (full credit).
-- **nemoobc/opencode-termux** — proved the Android packaging recipe
-  (musl loader, interp patching, DNS repointing) that this follows, and
-  remains the app's fallback bundle source.
-- **Alpine Linux / musl** — the loader and C++ runtime libraries in every
-  bundle, under their own licenses.
-
 Each release (`engine-<upstream-version>`) carries one asset pair:
 
 - `opencode-termux-<upstream-version>-aarch64.tar.gz` — `vendor/` with the
@@ -42,5 +31,6 @@ home/work directories on Android.
 4. Assembles `vendor/`, patches the loader DNS paths, smoke-tests
    `opencode --version` under qemu-aarch64, then publishes the release.
 
-This repo only assembles and republishes those pieces in bundle form for
-the app, which verifies `SHA256SUMS.txt` before installing.
+Bundles assemble the official anomalyco binary with Alpine musl
+loader/libraries (their licenses apply); the packaging recipe follows
+nemoobc/opencode-termux. The app verifies `SHA256SUMS.txt` before installing.
