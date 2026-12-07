@@ -119,6 +119,16 @@ def main() -> int:
         patched = patch(vendor / "ld-musl.so")
         print("dns paths repointed:", patched)
 
+        musl_link = vendor / "libc.musl-aarch64.so.1"
+        if not musl_link.exists() and not musl_link.is_symlink():
+            musl_link.symlink_to("ld-musl.so")
+        for real in sorted(vendor.glob("libstdc++.so.6.*")):
+            if real.is_file():
+                link = vendor / "libstdc++.so.6"
+                if not link.exists() and not link.is_symlink():
+                    link.symlink_to(real.name)
+                break
+
         qemu = shutil.which("qemu-aarch64-static") or shutil.which("qemu-aarch64")
         if qemu:
             home = work / "home"
@@ -141,7 +151,13 @@ def main() -> int:
         with tarfile.open(bundle_path, "w:gz", compresslevel=6) as tf:
             root_dir = vendor.parent
             for f in sorted(root_dir.rglob("*")):
-                if f.is_file():
+                if f.is_symlink():
+                    info = tarfile.TarInfo(str(f.relative_to(root_dir.parent)))
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = os.readlink(f)
+                    info.mtime = 0
+                    tf.addfile(info)
+                elif f.is_file():
                     info = tf.gettarinfo(str(f), arcname=str(f.relative_to(root_dir.parent)))
                     info.mtime = 0
                     info.mode = 0o755 if f.name in ("opencode", "patchelf", "ld-musl.so") else 0o644
