@@ -34,3 +34,8 @@ home/work directories on Android.
 Bundles assemble the official anomalyco binary with Alpine musl
 loader/libraries (their licenses apply); the packaging recipe follows
 nemoobc/opencode-termux. The app verifies `SHA256SUMS.txt` before installing.
+
+- [anomalyco/opencode](https://github.com/anomalyco/opencode)
+- [nemoobc/opencode-termux](https://github.com/nemoobc/opencode-termux)
+- [Alpine Linux](https://www.alpinelinux.org)
+- [musl](https://musl.libc.org)
