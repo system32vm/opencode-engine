@@ -1,8 +1,6 @@
 name: engine-debian-bundle
 
 on:
-  schedule:
-    - cron: "37 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -28,9 +26,9 @@ jobs:
           set -euo pipefail
           VER=$(curl -fsSL https://api.github.com/repos/anomalyco/opencode/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')
           echo "upstream=$VER"
-          if gh release view "engine-$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "engine-debian-$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "engine-$VER already published; nothing to do"
+            echo "engine-debian-$VER already published; nothing to do"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
             echo "VER=$VER" >> "$GITHUB_ENV"
@@ -76,7 +74,8 @@ jobs:
           grep -qx './usr/local/bin/opencode' work/rootfs-build/bundle-list.txt || { echo "bundle layout unexpected"; exit 1; }
           echo "files in bundle: $(wc -l < work/rootfs-build/bundle-list.txt)"
           du -h "$BUNDLE"
-          gh release create "engine-$VER" "$BUNDLE" "$SUMS" \
+          gh release create "engine-debian-$VER" "$BUNDLE" "$SUMS" \
             -R "$GITHUB_REPOSITORY" \
-            --title "Engine $VER (Debian rootfs)" \
+            --prerelease \
+            --title "Engine $VER (Debian rootfs, archived)" \
             --notes "Official OpenCode v$VER (linux-arm64, glibc) inside a stripped Debian 13 (trixie) arm64 minbase rootfs (git, curl, ripgrep, jq, less, openssh-client). Run under proot; see README. First bundle lines: $(tar -tzf "$BUNDLE" | head -3 | tr '\n' ' ')"
