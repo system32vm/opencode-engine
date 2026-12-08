@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Assemble a minimal Debian 13 (trixie) arm64 rootfs for the engine smoke test
-# and future bundles: minbase + extras, stripped, with the official OpenCode
-# glibc binary in /usr/local/bin. Runs in GitHub Actions (ubuntu-24.04-arm);
-# mmdebstrap --mode=proot needs no root.
+# Assemble a minimal Debian 13 (trixie) arm64 rootfs for the engine bundles:
+# minbase + extras, stripped, with the official OpenCode glibc binary in
+# /usr/local/bin. Runs in GitHub Actions (ubuntu-24.04-arm) under sudo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -76,13 +75,22 @@ printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
 printf '127.0.0.1 localhost\n' > "$ROOTFS/etc/hosts"
 
 echo "== strip =="
+# path-exclude style cleanup. Keep copyright files and common-licenses for
+# license compliance; everything else under doc/man/info/locale goes.
 find "$ROOTFS/usr/share/doc" -type f ! -name copyright -delete 2>/dev/null || true
 find "$ROOTFS/usr/share/doc" -mindepth 1 -type d -empty -delete 2>/dev/null || true
 rm -rf "$ROOTFS/usr/share/man" "$ROOTFS/usr/share/info" "$ROOTFS/usr/share/lintian" \
        "$ROOTFS/usr/share/bash-completion" \
+       "$ROOTFS/usr/share/i18n" \
        "$ROOTFS/var/lib/apt/lists"/* "$ROOTFS/var/cache/apt/archives"/*.deb \
        "$ROOTFS/var/log"/* "$ROOTFS/tmp"/*
 find "$ROOTFS/usr/lib/locale" -mindepth 1 -maxdepth 1 ! -name 'C*' -exec rm -rf {} + 2>/dev/null || true
+find "$ROOTFS/usr/share/locale" -mindepth 1 -maxdepth 1 ! -name 'C*' -exec rm -rf {} + 2>/dev/null || true
+
+echo "== final apt cleanup (lists/cache must not ship) =="
+chroot "$ROOTFS" \
+  /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  /bin/bash -c 'apt-get clean; rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/* /tmp/*; find /var/log -type f -exec truncate -s 0 {} + 2>/dev/null || true'
 
 echo "== report =="
 echo "files: $(find "$ROOTFS" | wc -l)"
@@ -98,3 +106,10 @@ echo "tar.gz: $(du -h "$WORK/rootfs.tar.gz" | cut -f1)"
 sha256sum "$WORK/rootfs.tar.gz" | tee "$WORK/rootfs.sha256"
 echo "ROOTFS_TAR=$WORK/rootfs.tar.gz"
 echo "UPSTREAM_VERSION=$VER"
+if [[ "${PUBLISH:-}" == "1" ]]; then
+  BUNDLE_NAME="opencode-engine-debian-$VER-aarch64.tar.gz"
+  cp "$WORK/rootfs.tar.gz" "$WORK/$BUNDLE_NAME"
+  (cd "$WORK" && sha256sum "$BUNDLE_NAME" > SHA256SUMS.txt)
+  echo "BUNDLE_NAME=$BUNDLE_NAME"
+  echo "BUNDLE_SHA256=$(cut -d' ' -f1 "$WORK/SHA256SUMS.txt")"
+fi

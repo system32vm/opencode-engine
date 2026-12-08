@@ -1,0 +1,80 @@
+name: engine-debian-bundle
+
+on:
+  schedule:
+    - cron: "37 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: engine-debian-bundle-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mmdebstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mmdebstrap
+      - name: Check whether upstream moved
+        id: check
+        run: |
+          set -euo pipefail
+          VER=$(curl -fsSL https://api.github.com/repos/anomalyco/opencode/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')
+          echo "upstream=$VER"
+          if gh release view "engine-$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "engine-$VER already published; nothing to do"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "VER=$VER" >> "$GITHUB_ENV"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Assemble Debian rootfs bundle
+        if: steps.check.outputs.publish == 'true'
+        run: sudo PUBLISH=1 bash scripts/build-rootfs.sh
+      - name: Smoke inside the rootfs (native arm64 chroot)
+        if: steps.check.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          ROOTFS=work/rootfs-build/rootfs
+          cleanup() { sudo umount -R "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/proc" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          sudo mount --bind /proc "$ROOTFS/proc"
+          sudo mount --bind /dev "$ROOTFS/dev"
+          sudo mount --bind /sys "$ROOTFS/sys"
+          sudo mount -t tmpfs tmpfs "$ROOTFS/dev/shm" || true
+          sudo chroot "$ROOTFS" \
+            /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            /bin/bash -c '
+              set -e
+              opencode --version
+              git --version | head -1
+              rg --version | head -1
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends python3-minimal make
+              python3 --version
+              make --version | head -1
+            '
+      - name: Publish release
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUNDLE="work/rootfs-build/opencode-engine-debian-$VER-aarch64.tar.gz"
+          SUMS="work/rootfs-build/SHA256SUMS.txt"
+          tar -tzf "$BUNDLE" | grep -qx './usr/local/bin/opencode' || { echo "bundle layout unexpected"; exit 1; }
+          echo "files in bundle: $(tar -tzf "$BUNDLE" | wc -l)"
+          du -h "$BUNDLE"
+          gh release create "engine-$VER" "$BUNDLE" "$SUMS" \
+            -R "$GITHUB_REPOSITORY" \
+            --title "Engine $VER (Debian rootfs)" \
+            --notes "Official OpenCode v$VER (linux-arm64, glibc) inside a stripped Debian 13 (trixie) arm64 minbase rootfs (git, curl, ripgrep, jq, less, openssh-client). Run under proot; see README. First bundle lines: $(tar -tzf "$BUNDLE" | head -3 | tr '\n' ' ')"
