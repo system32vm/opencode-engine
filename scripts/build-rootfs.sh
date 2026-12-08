@@ -87,7 +87,13 @@ find "$ROOTFS/usr/lib/locale" -mindepth 1 -maxdepth 1 ! -name 'C*' -exec rm -rf 
 echo "== report =="
 echo "files: $(find "$ROOTFS" | wc -l)"
 du -sh "$ROOTFS"
-tar -C "$ROOTFS" -czf "$WORK/rootfs.tar.gz" .
+# proot binds /dev /proc /sys /run from the host at runtime, so their contents
+# must not ship (device nodes also cannot be created by a plain extraction on
+# Android). Dereference hardlinks: toybox tar on the device cannot recreate
+# them reliably, and duplicated files are a few MB at most here.
+tar --hard-dereference \
+  --exclude='./dev/*' --exclude='./proc/*' --exclude='./sys/*' --exclude='./run/*' \
+  -C "$ROOTFS" -czf "$WORK/rootfs.tar.gz" .
 echo "tar.gz: $(du -h "$WORK/rootfs.tar.gz" | cut -f1)"
 sha256sum "$WORK/rootfs.tar.gz" | tee "$WORK/rootfs.sha256"
 echo "ROOTFS_TAR=$WORK/rootfs.tar.gz"
