@@ -25,8 +25,9 @@ jobs:
       - name: Fetch Termux proot binaries (smoke kit)
         run: |
           set -euo pipefail
-          PKGS=$(curl -fsSL https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz | gzip -dc)
-          FILE=$(printf '%s\n' "$PKGS" | awk '/^Package: proot$/{f=1} f&&/^Filename:/{print $2; exit}')
+          curl -fsSL -o work/Packages.gz https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz
+          gzip -dc work/Packages.gz > work/Packages
+          FILE=$(awk '/^Package: proot$/{f=1} f&&/^Filename:/{print $2; exit}' work/Packages)
           echo "termux proot deb: $FILE"
           curl -fsSL -o work/proot.deb "https://packages.termux.dev/apt/termux-main/$FILE"
           mkdir -p work/kit-extract work/kit/proot-bin
