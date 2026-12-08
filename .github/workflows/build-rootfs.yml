@@ -52,7 +52,14 @@ jobs:
           # CI validates the rootfs contents with a real chroot (native arm64).
           # proot on the runner segfaults (signal 11) both as root and as the
           # runner user, so proot itself is only exercised on the Android
-          # device by the Fase 0 smoke script.
+          # device by the Fase 0 smoke script. Bun/opencode needs /proc (and
+          # /dev/shm) mounted; without /proc it aborts right after startup.
+          cleanup() { sudo umount -R "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/proc" >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+          sudo mount --bind /proc "$ROOTFS/proc"
+          sudo mount --bind /dev "$ROOTFS/dev"
+          sudo mount --bind /sys "$ROOTFS/sys"
+          sudo mount -t tmpfs tmpfs "$ROOTFS/dev/shm" || true
           sudo chroot "$ROOTFS" \
             /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             /bin/bash -c '
