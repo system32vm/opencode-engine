@@ -14,7 +14,7 @@ SUITE="${DEBIAN_SUITE:-trixie}"
 MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
 
 echo "== mmdebstrap minbase $SUITE arm64 =="
-mmdebstrap --mode=proot --architectures=arm64 --variant=minbase \
+mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase \
   "$SUITE" "$ROOTFS" "$MIRROR"
 
 echo "== apt config (no recommends, sandbox root for proot) =="
