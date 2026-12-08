@@ -49,16 +49,22 @@ jobs:
         run: |
           set -euo pipefail
           ROOTFS=work/rootfs-build/rootfs
-          proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -w / /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -c '
-            set -e
-            opencode --version
-            git --version
-            rg --version | head -1
-            apt-get update -qq
-            apt-get install -y -qq --no-install-recommends python3-minimal make
-            python3 --version
-            make --version | head -1
-          '
+          # CI validates the rootfs contents with a real chroot (native arm64).
+          # proot on the runner segfaults (signal 11) both as root and as the
+          # runner user, so proot itself is only exercised on the Android
+          # device by the Fase 0 smoke script.
+          sudo chroot "$ROOTFS" \
+            /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            /bin/bash -c '
+              set -e
+              opencode --version
+              git --version
+              rg --version | head -1
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends python3-minimal make
+              python3 --version
+              make --version | head -1
+            '
       - uses: actions/upload-artifact@v4
         with:
           name: smoke-kit
