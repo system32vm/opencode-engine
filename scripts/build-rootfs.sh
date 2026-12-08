@@ -13,9 +13,21 @@ ROOTFS="$WORK/rootfs"
 SUITE="${DEBIAN_SUITE:-trixie}"
 MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
 
+echo "== trixie archive keyrings (the host Ubuntu keyring predates trixie) =="
+KEYRING_DEB="$(curl -fsSL https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/ | grep -oE 'debian-archive-keyring_[^\"]+_all\.deb' | sort -V | tail -1)"
+echo "keyring deb: $KEYRING_DEB"
+curl -fsSL -o "$WORK/keyring.deb" "https://deb.debian.org/debian/pool/main/d/debian-archive-keyring/$KEYRING_DEB"
+mkdir -p "$WORK/keyring"
+(cd "$WORK/keyring" && ar x ../keyring.deb data.tar.xz && tar -xJf data.tar.xz ./usr/share/keyrings)
+KEYRING_DIR="$WORK/keyring/usr/share/keyrings"
+
 echo "== mmdebstrap minbase $SUITE arm64 =="
 mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase \
+  --keyring="$KEYRING_DIR" \
   "$SUITE" "$ROOTFS" "$MIRROR"
+
+echo "== install the same keyrings inside the rootfs for later apt runs =="
+cp "$KEYRING_DIR"/*.gpg "$ROOTFS/usr/share/keyrings/"
 
 echo "== apt config (no recommends, sandbox root for proot) =="
 mkdir -p "$ROOTFS/etc/apt/apt.conf.d"
