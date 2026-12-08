@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Assemble a minimal Debian 13 (trixie) arm64 rootfs for the engine smoke test
+# and future bundles: minbase + extras, stripped, with the official OpenCode
+# glibc binary in /usr/local/bin. Runs in GitHub Actions (ubuntu-24.04-arm);
+# mmdebstrap --mode=proot needs no root.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+WORK="${WORK:-work/rootfs-build}"
+rm -rf "$WORK"
+mkdir -p "$WORK"
+ROOTFS="$WORK/rootfs"
+SUITE="${DEBIAN_SUITE:-trixie}"
+MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
+
+echo "== mmdebstrap minbase $SUITE arm64 =="
+mmdebstrap --mode=proot --architectures=arm64 --variant=minbase \
+  "$SUITE" "$ROOTFS" "$MIRROR"
+
+echo "== apt config (no recommends, sandbox root for proot) =="
+mkdir -p "$ROOTFS/etc/apt/apt.conf.d"
+cat > "$ROOTFS/etc/apt/apt.conf.d/99-opencode-engine" <<'EOF'
+APT::Install-Recommends "false";
+APT::Install-Suggests "false";
+Acquire::Languages "none";
+DPkg::Options { "--force-unsafe-io"; }
+APT::Sandbox::User "root";
+EOF
+
+echo "== extra packages =="
+proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -w / \
+  /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  /bin/bash -c 'apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl git jq less openssh-client ripgrep'
+
+echo "== official OpenCode binary (latest anomalyco release, glibc arm64) =="
+VER="$(curl -fsSL https://api.github.com/repos/anomalyco/opencode/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')"
+echo "upstream opencode: $VER"
+BASE="https://github.com/anomalyco/opencode/releases/download/v$VER"
+curl -fsSL -o "$WORK/oc.tar.gz" "$BASE/opencode-linux-arm64.tar.gz"
+curl -fsSL -o "$WORK/SHA256SUMS.up" "$BASE/SHA256SUMS"
+(cd "$WORK" && grep " opencode-linux-arm64.tar.gz$" SHA256SUMS.up | sha256sum -c -)
+tar -xzf "$WORK/oc.tar.gz" -C "$WORK"
+install -m 0755 "$WORK/opencode" "$ROOTFS/usr/local/bin/opencode"
+printf 'VERSION=%s\nDEBIAN=%s\nARCH=aarch64\n' "$VER" "$SUITE" > "$ROOTFS/etc/opencode-engine-release"
+
+echo "== global AGENTS.md for the root user =="
+mkdir -p "$ROOTFS/root/.config/opencode"
+cat > "$ROOTFS/root/.config/opencode/AGENTS.md" <<EOF
+# This environment
+
+You are inside a Debian 13 (trixie) arm64 rootfs running under proot on Android.
+
+- You are root. There is no systemd: do not try to start services with it.
+- Run \`apt-get update\` before the first install of anything.
+- Install tools with apt, e.g. \`apt-get install -y python3 make\`.
+- Your working directory is /root. Shared phone storage, when bound, is at /mnt/shared.
+EOF
+
+echo "== resolv.conf default (the app overwrites it at install time) =="
+printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
+printf '127.0.0.1 localhost\n' > "$ROOTFS/etc/hosts"
+
+echo "== strip =="
+find "$ROOTFS/usr/share/doc" -type f ! -name copyright -delete 2>/dev/null || true
+find "$ROOTFS/usr/share/doc" -mindepth 1 -type d -empty -delete 2>/dev/null || true
+rm -rf "$ROOTFS/usr/share/man" "$ROOTFS/usr/share/info" "$ROOTFS/usr/share/lintian" \
+       "$ROOTFS/usr/share/bash-completion" \
+       "$ROOTFS/var/lib/apt/lists"/* "$ROOTFS/var/cache/apt/archives"/*.deb \
+       "$ROOTFS/var/log"/* "$ROOTFS/tmp"/*
+find "$ROOTFS/usr/lib/locale" -mindepth 1 -maxdepth 1 ! -name 'C*' -exec rm -rf {} + 2>/dev/null || true
+
+echo "== report =="
+echo "files: $(find "$ROOTFS" | wc -l)"
+du -sh "$ROOTFS"
+tar -C "$ROOTFS" -czf "$WORK/rootfs.tar.gz" .
+echo "tar.gz: $(du -h "$WORK/rootfs.tar.gz" | cut -f1)"
+sha256sum "$WORK/rootfs.tar.gz" | tee "$WORK/rootfs.sha256"
+echo "ROOTFS_TAR=$WORK/rootfs.tar.gz"
+echo "UPSTREAM_VERSION=$VER"

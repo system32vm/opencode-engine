@@ -1,0 +1,59 @@
+name: build-rootfs-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-rootfs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  rootfs:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mmdebstrap and proot
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mmdebstrap proot
+      - name: Assemble Debian rootfs
+        run: bash scripts/build-rootfs.sh
+      - name: Fetch Termux proot binaries (smoke kit)
+        run: |
+          set -euo pipefail
+          PKGS=$(curl -fsSL https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz | gzip -dc)
+          FILE=$(printf '%s\n' "$PKGS" | awk '/^Package: proot$/{f=1} f&&/^Filename:/{print $2; exit}')
+          echo "termux proot deb: $FILE"
+          curl -fsSL -o work/proot.deb "https://packages.termux.dev/apt/termux-main/$FILE"
+          mkdir -p work/kit-extract work/kit/proot-bin
+          (cd work && ar x proot.deb && tar -xJf data.tar.xz -C kit-extract)
+          find work/kit-extract -type f | sort
+          cp "$(find work/kit-extract -type f -name proot | head -1)" work/kit/proot-bin/proot
+          cp "$(find work/kit-extract -type f -name loader | head -1)" work/kit/proot-bin/loader
+          cp "$(find work/kit-extract -type f -name 'libtalloc.so*' | head -1)" work/kit/proot-bin/libtalloc.so.2
+          chmod 755 work/kit/proot-bin/proot work/kit/proot-bin/loader
+          ls -la work/kit/proot-bin
+      - name: Smoke check inside the rootfs (qemu not needed: native arm64)
+        run: |
+          set -euo pipefail
+          ROOTFS=work/rootfs-build/rootfs
+          proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -w / /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /bin/bash -c '
+            set -e
+            opencode --version
+            git --version
+            rg --version | head -1
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends python3-minimal make
+            python3 --version
+            make --version | head -1
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-kit
+          path: |
+            work/rootfs-build/rootfs.tar.gz
+            work/kit/
