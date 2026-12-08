@@ -37,7 +37,7 @@ jobs:
           cp "$(find work/kit-extract -type f -name 'libtalloc.so*' | head -1)" work/kit/proot-bin/libtalloc.so.2
           chmod 755 work/kit/proot-bin/proot work/kit/proot-bin/loader
           ls -la work/kit/proot-bin
-      - name: Smoke check inside the rootfs (qemu not needed: native arm64)
+      - name: Smoke check inside the rootfs (native arm64)
         run: |
           set -euo pipefail
           ROOTFS=work/rootfs-build/rootfs
