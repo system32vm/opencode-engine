@@ -22,7 +22,7 @@ mkdir -p "$WORK/keyring"
 KEYRING_DIR="$WORK/keyring/usr/share/keyrings"
 
 echo "== mmdebstrap minbase $SUITE arm64 =="
-mmdebstrap --mode=chrootless --architectures=arm64 --variant=minbase \
+mmdebstrap --mode=root --architectures=arm64 --variant=minbase \
   --keyring="$KEYRING_DIR" \
   "$SUITE" "$ROOTFS" "$MIRROR"
 
