@@ -40,7 +40,9 @@ APT::Sandbox::User "root";
 EOF
 
 echo "== extra packages =="
-proot -0 -r "$ROOTFS" -b /dev -b /proc -b /sys -w / \
+# Real chroot here: the CI runner is native arm64 and we already run as root.
+# (proot is only needed on the Android device, in the smoke test.)
+chroot "$ROOTFS" \
   /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
   /bin/bash -c 'apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl git jq less openssh-client ripgrep'
