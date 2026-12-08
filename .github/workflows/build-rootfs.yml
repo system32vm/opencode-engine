@@ -25,6 +25,7 @@ jobs:
       - name: Fetch Termux proot binaries (smoke kit)
         run: |
           set -euo pipefail
+          sudo chown -R runner work
           curl -fsSL -o work/Packages.gz https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz
           gzip -dc work/Packages.gz > work/Packages
           FILE=$(awk '/^Package: proot$/{f=1} f&&/^Filename:/{print $2; exit}' work/Packages)
