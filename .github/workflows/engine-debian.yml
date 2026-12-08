@@ -69,6 +69,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          sudo chown -R runner work
           BUNDLE="work/rootfs-build/opencode-engine-debian-$VER-aarch64.tar.gz"
           SUMS="work/rootfs-build/SHA256SUMS.txt"
           tar -tzf "$BUNDLE" > work/rootfs-build/bundle-list.txt
