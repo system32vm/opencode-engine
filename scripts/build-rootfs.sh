@@ -51,10 +51,10 @@ echo "== official OpenCode binary (latest anomalyco release, glibc arm64) =="
 VER="$(curl -fsSL https://api.github.com/repos/anomalyco/opencode/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')"
 echo "upstream opencode: $VER"
 BASE="https://github.com/anomalyco/opencode/releases/download/v$VER"
-curl -fsSL -o "$WORK/oc.tar.gz" "$BASE/opencode-linux-arm64.tar.gz"
+curl -fsSL -o "$WORK/opencode-linux-arm64.tar.gz" "$BASE/opencode-linux-arm64.tar.gz"
 curl -fsSL -o "$WORK/SHA256SUMS.up" "$BASE/SHA256SUMS"
 (cd "$WORK" && grep " opencode-linux-arm64.tar.gz$" SHA256SUMS.up | sha256sum -c -)
-tar -xzf "$WORK/oc.tar.gz" -C "$WORK"
+tar -xzf "$WORK/opencode-linux-arm64.tar.gz" -C "$WORK"
 install -m 0755 "$WORK/opencode" "$ROOTFS/usr/local/bin/opencode"
 printf 'VERSION=%s\nDEBIAN=%s\nARCH=aarch64\n' "$VER" "$SUITE" > "$ROOTFS/etc/opencode-engine-release"
 
