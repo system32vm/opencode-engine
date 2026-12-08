@@ -71,8 +71,9 @@ jobs:
           set -euo pipefail
           BUNDLE="work/rootfs-build/opencode-engine-debian-$VER-aarch64.tar.gz"
           SUMS="work/rootfs-build/SHA256SUMS.txt"
-          tar -tzf "$BUNDLE" | grep -qx './usr/local/bin/opencode' || { echo "bundle layout unexpected"; exit 1; }
-          echo "files in bundle: $(tar -tzf "$BUNDLE" | wc -l)"
+          tar -tzf "$BUNDLE" > work/rootfs-build/bundle-list.txt
+          grep -qx './usr/local/bin/opencode' work/rootfs-build/bundle-list.txt || { echo "bundle layout unexpected"; exit 1; }
+          echo "files in bundle: $(wc -l < work/rootfs-build/bundle-list.txt)"
           du -h "$BUNDLE"
           gh release create "engine-$VER" "$BUNDLE" "$SUMS" \
             -R "$GITHUB_REPOSITORY" \
