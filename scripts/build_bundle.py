@@ -35,6 +35,9 @@ def gh(args: list[str]) -> subprocess.CompletedProcess:
 
 
 def latest_upstream_version() -> str:
+    result = gh(["api", f"repos/{UPSTREAM_REPO}/releases/latest", "--jq", ".tag_name"])
+    if result.returncode == 0 and result.stdout.strip():
+        return result.stdout.strip().removeprefix("v")
     data = json.loads(get(f"https://api.github.com/repos/{UPSTREAM_REPO}/releases/latest"))
     return data["tag_name"].removeprefix("v")
 
