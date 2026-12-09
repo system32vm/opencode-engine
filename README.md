@@ -4,7 +4,7 @@ Self-contained OpenCode engine bundles for Android, assembled by CI from the
 official upstream binary — no manual steps.
 
 This repo exists so the OpenCode Local app
-(`system32vm/opencode-android`) has a bundle source we control: weekly, the
+(`system32vm/opencode-android`) has a bundle source we control: daily, the
 workflow checks upstream for a new OpenCode release and, only when there is
 one, assembles and publishes a bundle for the phone.
 
@@ -21,7 +21,7 @@ home/work directories on Android.
 
 ## How it is built
 
-`scripts/build_bundle.py` (weekly GitHub Actions, `.github/workflows/engine-weekly.yml`):
+`scripts/build_bundle.py` (daily GitHub Actions, `.github/workflows/engine-weekly.yml`):
 
 1. Reads the latest `anomalyco/opencode` release.
 2. Downloads `opencode-linux-arm64-musl.tar.gz` and verifies it against the
