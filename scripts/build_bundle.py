@@ -40,7 +40,14 @@ def latest_upstream_version() -> str:
 
 
 def already_published(version: str) -> bool:
-    return gh(["release", "view", f"engine-{version}", "-R", os.environ.get("GITHUB_REPOSITORY", "system32vm/opencode-engine")]).returncode == 0
+    result = gh(["release", "view", f"engine-{version}", "-R", os.environ.get("GITHUB_REPOSITORY", "system32vm/opencode-engine"), "--json", "assets"])
+    if result.returncode != 0:
+        return False
+    try:
+        names = [a["name"] for a in json.loads(result.stdout)["assets"]]
+    except (json.JSONDecodeError, KeyError, TypeError):
+        return False
+    return f"opencode-termux-{version}-aarch64.tar.gz" in names
 
 
 def sha256_hex(path: Path) -> str:

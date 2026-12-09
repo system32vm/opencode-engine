@@ -26,7 +26,7 @@ jobs:
           set -euo pipefail
           VER=$(curl -fsSL https://api.github.com/repos/anomalyco/opencode/releases/latest | python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"].removeprefix("v"))')
           echo "upstream=$VER"
-          if gh release view "engine-$VER" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view "engine-$VER" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "opencode-termux-$VER-aarch64.tar.gz"; then
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
